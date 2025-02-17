@@ -90,6 +90,8 @@ function rename_target_file_segment() {
 
 	RELINK_FLAG="-p"
 
+	ulimit -s unlimited
+
 	for value in ${TEXT_ARRY[@]}; do
 		RELINK_FLAG="${RELINK_FLAG}"" --rename-section ${value}=.${SEGMENT_PREFIX}${value}"
 	done
