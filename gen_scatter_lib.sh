@@ -12,6 +12,7 @@ RTOS_BUILD_DIR=$(realpath $(dirname $(readlink -f ${BASH_SOURCE[0]:-$0}))/..)
 
 #Default configuration parameters
 SEGMENT_NAME=""
+SEGMENT_OPT_LIST=""
 SEGMENT_CONFIG_FILE=""
 SEGMENT_RENAME_FILE=""
 SEGMENT_RENAME_DIRECTORY=""
@@ -42,7 +43,7 @@ RTOS_SOURCE_IMAGE = \$(kernel_BUILD_DIR)/\$(KERNEL).elf\n\
 RTOS_LOAD_A = \$(kernel_BUILD_DIR)/rtos_1.bin\n\
 RTOS_LOAD_B = \$(kernel_BUILD_DIR)/rtos_2.bin\n\n\
 #toolchain\n\
-OBJCOPY:=\$(TOOLCHAIN_KEYWORD)-objcopy\n\n"
+OBJCOPY:=$OBJCOPY\n\n"
 
 	SEGMENT_LOAD_LIST="#Specify link segment\n\
 segment_load_list+=.$SEGMENT_PREFIX.data .$SEGMENT_PREFIX.rodata .$SEGMENT_PREFIX.text\n\n"
@@ -62,6 +63,45 @@ scatter:\n\
 	else
 		echo "auto generate makefile----------------"
 		echo -e "${FIX_PART_STRING}${SEGMENT_LOAD_LIST}${GENERATE_TARGET}" >$RTOS_BUILD_DIR/build_system/scatter_load.mk
+	fi
+}
+
+#Generate XIP segmentation rules script
+function generate_xip_segment_rule_file() {
+
+	if [[ -z "$SEGMENT_OPT_LIST" ]]; then
+		SEGMENT_OPT_LIST=".data .bss .stack"
+	fi
+
+	ARCH_DEFAULT_MAKEFILE=$RTOS_BUILD_DIR/arch/$ARCH/scatter_load.mk
+	BOARD_DEFAULT_MAKEFILE=$RTOS_BUILD_DIR/boards/$ARCH/$BOARD/scatter_load.mk
+
+	FIX_PART_STRING="#Object files and dependency definitions\n\
+RTOS_SOURCE_IMAGE = \$(kernel_BUILD_DIR)/\$(KERNEL).elf\n\
+RTOS_LOAD_A = \$(kernel_BUILD_DIR)/\${KERNEL}_a.bin\n\
+RTOS_LOAD_B = \$(kernel_BUILD_DIR)/\${KERNEL}_b.bin\n\n\
+#toolchain\n\
+OBJCOPY:=$OBJCOPY\n\n"
+
+	SEGMENT_LOAD_LIST="#Specify link segment\n\
+segment_load_list+=$SEGMENT_OPT_LIST\n\n"
+
+	GENERATE_TARGET="# Image compilation post-processing\n\
+.PHONY: scatter\n\
+scatter:\n\
+\t@\${OBJCOPY} -O binary \$(addprefix -R ,\$(segment_load_list)) \${RTOS_SOURCE_IMAGE} \${RTOS_LOAD_A};\n\
+\t@\${OBJCOPY} -O binary \$(addprefix -j ,\$(segment_load_list)) \${RTOS_SOURCE_IMAGE} \${RTOS_LOAD_B};"
+
+	if [ -f "$BOARD_DEFAULT_MAKEFILE" ]; then
+		echo "board default makefile----------------"
+		cp $BOARD_DEFAULT_MAKEFILE $RTOS_BUILD_DIR/build_system/scatter_load.mk
+	elif [ -f "$ARCH_DEFAULT_MAKEFILE" ]; then
+		echo "arch default makefile----------------"
+		cp $ARCH_DEFAULT_MAKEFILE $RTOS_BUILD_DIR/build_system/scatter_load.mk
+	else
+		echo "auto generate makefile----------------"
+		echo -e "${FIX_PART_STRING}${SEGMENT_LOAD_LIST}${GENERATE_TARGET}" > \
+			$RTOS_BUILD_DIR/build_system/scatter_load.mk
 	fi
 }
 
@@ -153,7 +193,7 @@ function show_help() {
 arg1=$1
 
 #Script Execution Parameter Parsing
-while getopts ":e:c:h:d:n:f:i:" opt; do
+while getopts ":e:c:h:d:n:f:i:x:l:t:" opt; do
 case ${opt} in
 	c )
 	SEGMENT_CONFIG_FILE=$OPTARG
@@ -165,11 +205,24 @@ case ${opt} in
 	f )
 	SEGMENT_RENAME_FILE=$OPTARG
 	;;
+	l )
+	SEGMENT_OPT_LIST+="$OPTARG "
+	;;
 	n )
 	SEGMENT_NAME=$OPTARG
 	;;
+	t )
+	TOOLCHAIN_KEYWORD=$(echo "$OPTARG" | sed 's/-[^-]*$//')
+	OBJCOPY=${TOOLCHAIN_KEYWORD}-objcopy
+	OBJDUMP=${TOOLCHAIN_KEYWORD}-objdump
+	;;
 	i )
 	SEGMENT_RENAME_IGNORE_LIST+=($OPTARG)
+	;;
+	x )
+	generate_xip_segment_rule_file
+	echo "<---generate xip rule--->"
+	exit 0
 	;;
 	e )
 	generate_segment_name $SEGMENT_NAME
