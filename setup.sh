@@ -13,7 +13,7 @@ cmake_file="$PWD/CMakeLists.txt"
 kconfig_file="$PWD/Kconfig"
 build_dir="build_system"
 exclude_dirs="boot products docs"
-special_dirs="arch soc boards"
+special_dirs="arch soc boards soc/$ARCH boards/$ARCH"
 
 SOC_MANIFEST="$PWD/soc/$ARCH/$SOC/rtos_sdk_manifest.xml"
 DEFAULT_RTOS_SDK_MANIFEST="$PWD/products/$PRODUCT/rtos_sdk_manifest.xml"
@@ -85,17 +85,6 @@ fi
 # Back up manifest.xml
 cp -arf $RTOS_SDK_MANIFEST_FILE $RTOS_SDK_MANIFEST_OLD_FILE
 
-if [[ "$PRODUCT" == aocpu ]]; then
-	sed -i '/path="drivers"/d' $RTOS_SDK_MANIFEST_FILE
-	sed -i '/path="drivers_wcncpu"/d' $RTOS_SDK_MANIFEST_FILE
-elif [[ "$PRODUCT" == wcn ]]; then
-	sed -i '/path="drivers"/d' $RTOS_SDK_MANIFEST_FILE
-	sed -i '/path="drivers_aocpu"/d' $RTOS_SDK_MANIFEST_FILE
-else
-	sed -i '/path="drivers_aocpu"/d' $RTOS_SDK_MANIFEST_FILE
-	sed -i '/path="drivers_wcncpu"/d' $RTOS_SDK_MANIFEST_FILE
-fi
-
 # Write the fixed content to CMakeLists.txt
 cat <<EOF > $cmake_file
 enable_language(C CXX ASM)
@@ -132,6 +121,7 @@ fi
 # Sort manifest.xml based on "path" to get an reasonable order for generating Kconfig
 sort -k $i $RTOS_SDK_MANIFEST_FILE -o $RTOS_SDK_MANIFEST_FILE
 
+drivers_found_flag=0
 while IFS= read -r line
 do
 	keyline=`echo "$line" | grep "$pattern"`
@@ -141,9 +131,17 @@ do
 		if [[ $keyword == path=* ]]; then
 			repo_path=`echo ${keyword#*${pattern}} | sed 's/\"//g' | sed 's/\/>//g'`
 
-			if [[ $repo_path == drivers* ]] || [[ $repo_path == benchmark* ]]; then
+			if [[ $repo_path == drivers* ]]; then
+				[ "$drivers_found_flag" -eq 1 ] && continue
+				if [ -d "drivers_$PRODUCT" ]; then
+					category=drivers_$PRODUCT
+				else
+					category=drivers
+				fi
+				repo_path=$category
+				drivers_found_flag=1
+			elif [[ $repo_path == benchmark* ]]; then
 				category=`basename $repo_path | sed 's/_/ /g'`
-				category=`echo $category | sed "s/ $PRODUCT//g"`
 			else
 				category=`dirname $repo_path`
 			fi
@@ -158,25 +156,24 @@ do
 			done
 			[ "$skip_flag" -eq 1 ] && continue
 
-			# substitute ARCH dirs with viarable
-			case $special_dirs in
-				*"$category"*) arch=`basename $repo_path`
-					       if [ "$arch" == "$ARCH" ]; then
-							cmake_path="$category/\${ARCH}"
-							kconfig_path="$category/\${ARCH}"
-					       else
-							continue
-					       fi;;
-				* ) cmake_path=$repo_path
-				    kconfig_path=$repo_path;;
-			esac
-
-			# multiple types of SoC states
-			if [ ! -n "$SPLIT_ARCH_DIR" ] && [[ $cmake_path == *"/riscv/"* ]]; then
-				continue
-			elif [[ $cmake_path == *"/riscv/"* ]] && [[ ! $cmake_path == *"/riscv/$SPLIT_ARCH_DIR"* ]]; then
-				continue
-			fi
+			skip_flag=0
+			for item in $special_dirs; do
+				case "$repo_path" in
+				"$item"*)
+					if [[ "$item/$ARCH" == "$repo_path" ]] || [[ "$item/$ARCH/$PRODUCT" == "$repo_path" ]]; then
+						break
+					else
+						skip_flag=1
+						continue
+					fi
+				;;
+				*)
+				;;
+				esac
+			done
+			[ "$skip_flag" -eq 1 ] && continue
+			cmake_path=$repo_path
+			kconfig_path=$repo_path
 
 			# Generate root CMakeLists.txt
 			if [ -f $repo_path/CMakeLists.txt ]; then

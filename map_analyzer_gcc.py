@@ -37,8 +37,8 @@ class SectionSize:
     def add_text_with_rodata(self, section, size):
         if section.startswith('.text') or section.startswith('.rodata'):
             self.text += size
-            #add the .rodata to data in order to match the result of size command with gcc's elf file
-            #the elf file generate by riscv then toolchain add the .rodata to .text
+            # Add the .rodata to data in order to match the result of size command with gcc's elf file
+            # The elf file generate by riscv then toolchain add the .rodata to .text
             if section.startswith('.rodata'):
                 self.rodata += size
         elif section.startswith('.rela.dyn'):
@@ -59,7 +59,7 @@ class SectionSize:
         self.ram_usage = (self.data + self.bss)
 
     def add_data_with_rodata(self, section, size):
-        #arch is arm64 and arm32
+        # Arch is arm64 and arm32
         if section.startswith('.text'):
             self.text += size
         elif section.startswith('.rela.dyn'):
@@ -67,8 +67,8 @@ class SectionSize:
         elif section.startswith('.bss') or section.startswith('.common') or section.startswith('.sbss'):
             self.bss += size
         elif section.startswith('.data') or section.startswith('.rodata'):
-            #add the .rodata to data in order to match the result of size command with gcc's elf file
-            #the elf file generate by arm toolchain then it add the .rodata to .data
+            # Add the .rodata to data in order to match the result of size command with gcc's elf file
+            # The elf file generate by arm toolchain then it add the .rodata to .data
             self.data += size
             if section.startswith('.rodata'):
                 self.rodata += size
@@ -181,6 +181,7 @@ with open(args.map_file) as f:
 
     lines = iter(f)
     for line in lines:
+        # Found the start line
         if line.strip() == "Linker script and memory map":
             break
 
@@ -190,6 +191,10 @@ with open(args.map_file) as f:
     last_size = 0
     for line in lines:
         line = line.strip('\n')
+        # Found the end line and break out
+        if "OUTPUT(freertos.elf" in line:
+            break
+
         if split_line:
             # Glue a line that was split in two back together
             if line.startswith(' ' * 16):
@@ -212,11 +217,11 @@ with open(args.map_file) as f:
                 if (pieces_num == 4):
                     source = pieces[-1]
             elif pieces_num == 1 and len(line) > 14:
-                # ld splits the rest of this line onto the next if the section name is too long
+                # The ld splits the rest of this line onto the next if the section name is too long
                 split_line = line
             elif pieces_num >= 3 and "=" not in pieces and "before" not in pieces:
                 if pieces[0] == "*fill*":
-                    # fill use the last source to store the fill align data
+                    # Fill use the last source to store the fill align data
                     #source = pieces[0]
                     size = int(pieces[-1], 16)
                     if (pieces[-2] == last_addr):
@@ -229,7 +234,7 @@ with open(args.map_file) as f:
                     source = pieces[-1]
                     size = int(pieces[-2], 16)
                     if (pieces[-3] == last_addr):
-                        # sub the merged size from the same address for text data
+                        # Sub the merged size from the same address for text data
                         size = size - last_size
                     else:
                         last_size = size
@@ -237,7 +242,7 @@ with open(args.map_file) as f:
 
                 if args.combine:
                     if '.a(' in source:
-                        # path/to/archive.a(object.o)
+                        # Path/to/archive.a(object.o)
                         source = source[:source.index('.a(') + 2]
                     elif '.dir' in source:
                         source = source[:source.find(".dir")]
