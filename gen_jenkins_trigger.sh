@@ -12,18 +12,23 @@ gen_jenkins_trigger() {
 		[ -z "$JENKINS_TRIGGER" ] && JENKINS_TRIGGER="$OUTPUT_DIR/jenkins_trigger.txt"
 		rm -f $JENKINS_TRIGGER
 
-		pattern="name="
+		name_pattern="name="
+		branch_pattern="dest-branch="
 		while IFS= read -r line
 		do
 			keyline=`echo "$line" | grep 'name=.* path='`
 			unset repo_name
+			unset repo_branch
 			for keyword in $keyline; do
-				[[ $keyword == $pattern* ]] && repo_name=`echo ${keyword#*${pattern}} | sed 's/\"//g'`
+				[[ $keyword == $name_pattern* ]] && repo_name=`echo ${keyword#*${name_pattern}} | sed 's/\"//g'`
+				[[ $keyword == $branch_pattern* ]] && repo_branch=`echo ${keyword#*${branch_pattern}} | sed -n 's/.*"\([^"]*\)".*/\1/p'`
 			done
 
 			if [ -n "$repo_name" ]; then
 				echo "p=$repo_name" >> $JENKINS_TRIGGER
-				echo "b=projects/amlogic-dev" >> $JENKINS_TRIGGER
+			fi
+			if [ -n "$repo_branch" ]; then
+				echo "b=$repo_branch" >> $JENKINS_TRIGGER
 			fi
 		done < $MANIFEST
 
