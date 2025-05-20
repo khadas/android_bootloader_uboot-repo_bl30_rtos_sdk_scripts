@@ -14,24 +14,13 @@ export PATH=/opt/xtensa/XtDevTools/install/tools/RG-2018.9-linux/XtensaTools/bin
 export XTENSA_SYSTEM=/opt/xtensa/XtDevTools/install/builds/RG-2018.9-linux/Amlogic_v0/config
 export XTENSA_CORE=Amlogic_v0
 
-if [ -z "$MANIFEST_BRANCH" ] || [ -z "$PROJECT_NAME" ] || [ -z "$BRANCH_NAME" ]; then
-	echo "NULL params!"
+if [ -z "$PROJECT_NAME" ]; then
+	echo "PROJECT_NAME is not defined!!"
 	exit 1
 fi
 
-if [ "$SUBMIT_TYPE" = "daily" ];then
-	BASE_PATH=/mnt/fileroot/autobuild/workdir/workspace/RTOS/RTOS_SDK/dailybuild
-elif [ "$SUBMIT_TYPE" = "release" ];then
-	BASE_PATH=/mnt/fileroot/autobuild/workdir/workspace/RTOS/RTOS_SDK/dailybuild_release
-elif [ "$SUBMIT_TYPE" = "patch" ];then
-	BASE_PATH=/mnt/fileroot/autobuild/workdir/workspace/RTOS/RTOS_SDK/patchbuild
-elif [ "$SUBMIT_TYPE" = "every" ];then
-	BASE_PATH=/mnt/fileroot/jenkins/build-check
-fi
-
-MATCH_PATTERN="projects/"
-BRANCH=${MANIFEST_BRANCH#*${MATCH_PATTERN}}
-WORK_DIR=$BASE_PATH/$PROJECT_NAME/$BRANCH
+MANIFEST_BRANCH="projects/$PROJECT_NAME"
+WORK_DIR=$PWD/$PROJECT_NAME
 OUTPUT_DIR=$WORK_DIR/output
 
 REPO_PY=$WORK_DIR/.repo/repo/repo
@@ -44,42 +33,30 @@ GERRIT_SERVER="scgit.amlogic.com"
 GERRIT_PORT="29418"
 GERRIT_QUERY_RESULT="$OUTPUT_DIR/topic_changes.txt"
 
-if [ -n "$EXCLUDE_REPOS" ]; then
-	echo "Exclude repos:"
-	echo "$EXCLUDE_REPOS"
-	while IFS= read -r line
-	do
-		[ -n "$REPO_SYNC_IPATTERN" ] && REPO_SYNC_IPATTERN+="|"
-		REPO_SYNC_IPATTERN+="$line"
-	done <<< "$EXCLUDE_REPOS"
-fi
+echo "PROJECT_NAME: $PROJECT_NAME"
+[[ -n "$MANUAL_GERRIT_TOPIC" ]] && echo "MANUAL_GERRIT_TOPIC: $MANUAL_GERRIT_TOPIC"
+[[ -n "$SUBMIT_TYPE" ]] && echo "SUBMIT_TYPE: $SUBMIT_TYPE"
+echo "WORK_DIR: $WORK_DIR"
 
-[ "$FRESH_DOWNLOAD" = "yes" ] && rm -rf $WORK_DIR
+[ "$CLEAN_WORK_DIR" = "yes" ] && rm -rf $WORK_DIR
 
 if [ ! -d "$WORK_DIR" ]; then
 	echo -e "\n======== Downloading source code ========"
 	mkdir -p $WORK_DIR
 	mkdir -p $OUTPUT_DIR
 	cd $WORK_DIR
-	repo init -u ssh://${GERRIT_SERVER}:${GERRIT_PORT}/${PROJECT_NAME} -b ${MANIFEST_BRANCH} --repo-url=git://${GERRIT_SERVER}/tools/repo.git --no-repo-verify
+	repo init -u ssh://${GERRIT_SERVER}:${GERRIT_PORT}/rtos_sdk -b ${MANIFEST_BRANCH} --repo-url=git://${GERRIT_SERVER}/tools/repo.git --no-repo-verify
 else
 	echo -e "\n======== Syncing source code ========"
 	cd $WORK_DIR
-	if [ -n "$REPO_SYNC_IPATTERN" ]; then
-		$REPO_PY forall -i "$REPO_SYNC_IPATTERN" -c git reset -q --hard origin/$BRANCH_NAME
-	else
-		$REPO_PY forall -c git reset -q --hard origin/$BRANCH_NAME
-	fi
+	$REPO_PY forall -c 'git reset --hard @{u}'
 	$REPO_PY manifest -r -o $LAST_MANIFEST
 fi
 
 $REPO_PY sync -cq -j8 --prune
-[ "$?" -ne 0 ] && cd - && echo "Sync error! will do fresh download next time" && exit 1
-if [ -n "$REPO_SYNC_IPATTERN" ]; then
-	$REPO_PY forall -i "$REPO_SYNC_IPATTERN" -c git reset -q --hard origin/$BRANCH_NAME
-else
-	$REPO_PY forall -c git reset -q --hard origin/$BRANCH_NAME
-fi
+[ "$?" -ne 0 ] && cd - && rm -rf $WORK_DIR && echo "Sync error! Will do fresh download next time" && exit 1
+$REPO_PY start --all $PROJECT_NAME
+$REPO_PY forall -c 'git reset --hard @{u}'
 $REPO_PY manifest -r -o $MANIFEST
 echo -e "======== Done ========\n"
 
@@ -116,23 +93,15 @@ fi
 source scripts/gerrit_review.sh
 # Cherry pick patches
 source scripts/cherry_pick.sh
-[ "$?" -ne 0 ] && gerrit_review_for_gerrit_topic FAIL && exit 1
-gerrit_review_for_gerrit_topic Start
+[ "$?" -ne 0 ] && [[ "$SUBMIT_TYPE" == "patch" ]] && gerrit_review_for_gerrit_topic FAIL && exit 1
+[[ "$SUBMIT_TYPE" == "patch" ]] && gerrit_review_for_gerrit_topic Start
 
-#The default patch required by patchbuild
-if [[ "$SUBMIT_TYPE" == "patch" ]]; then
-	MANUAL_GERRIT_TOPIC="SWPL-PatchBuild"
-	apply_patch_by_gerrit_topic
-fi
 # Generate Jenkins trigger
 JENKINS_TRIGGER="$OUTPUT_DIR/jenkins_trigger.txt"
 [[ "$SUBMIT_TYPE" == "daily" || "$SUBMIT_TYPE" == "patch" ]] && source scripts/gen_jenkins_trigger.sh
 
-if [[ "$MANIFEST_BRANCH" == "$BRANCH_NAME" ]]; then
-	source scripts/build_all_pkg.sh
-else
-	source scripts/build_all.sh
-fi
+source scripts/build_all.sh
+[ "$?" -ne 0 ] && [[ "$SUBMIT_TYPE" == "patch" ]] && gerrit_review_for_gerrit_topic FAIL && exit 1
+[[ "$SUBMIT_TYPE" == "patch" ]] && gerrit_review_for_gerrit_topic SUCCESS
 
-[ "$?" -ne 0 ] && gerrit_review_for_gerrit_topic FAIL && exit 1
-gerrit_review_for_gerrit_topic SUCCESS
+exit 0
