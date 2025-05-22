@@ -10,16 +10,8 @@ source /etc/profile.d/TOOLSENV.sh
 export PATH=/opt/cmake-3.18.4-Linux-x86_64/bin/:$PATH
 export PATH=/proj/coverity/cov-analysis/bin/:$PATH
 export LM_LICENSE_FILE=/mnt/fileroot/jenkins/Xplorer_key.txt:$LM_LICENSE_FILE
-export PATH=/opt/xtensa/XtDevTools/install/tools/RG-2018.9-linux/XtensaTools/bin:$PATH
-export XTENSA_SYSTEM=/opt/xtensa/XtDevTools/install/builds/RG-2018.9-linux/Amlogic_v0/config
-export XTENSA_CORE=Amlogic_v0
 
-if [ -z "$PROJECT_NAME" ]; then
-	echo "PROJECT_NAME is not defined!!"
-	exit 1
-fi
-
-MANIFEST_BRANCH="projects/$PROJECT_NAME"
+MANIFEST_BRANCH="projects/rtos-$PROJECT_NAME"
 WORK_DIR=$PWD/$PROJECT_NAME
 OUTPUT_DIR=$WORK_DIR/output
 
@@ -33,9 +25,11 @@ GERRIT_SERVER="scgit.amlogic.com"
 GERRIT_PORT="29418"
 GERRIT_QUERY_RESULT="$OUTPUT_DIR/topic_changes.txt"
 
-echo "PROJECT_NAME: $PROJECT_NAME"
+JENKINS_TRIGGER="$OUTPUT_DIR/jenkins_trigger.txt"
+
 [[ -n "$MANUAL_GERRIT_TOPIC" ]] && echo "MANUAL_GERRIT_TOPIC: $MANUAL_GERRIT_TOPIC"
 [[ -n "$SUBMIT_TYPE" ]] && echo "SUBMIT_TYPE: $SUBMIT_TYPE"
+echo "PROJECT_NAME: $PROJECT_NAME"
 echo "WORK_DIR: $WORK_DIR"
 
 [ "$CLEAN_WORK_DIR" = "yes" ] && rm -rf $WORK_DIR
@@ -49,27 +43,25 @@ if [ ! -d "$WORK_DIR" ]; then
 else
 	echo -e "\n======== Syncing source code ========"
 	cd $WORK_DIR
-	$REPO_PY forall -c 'git reset --hard @{u}'
+	$REPO_PY forall -c 'git reset -q --hard @{u}'
 	$REPO_PY manifest -r -o $LAST_MANIFEST
 fi
 
-$REPO_PY sync -cq -j8 --prune
-[ "$?" -ne 0 ] && cd - && rm -rf $WORK_DIR && echo "Sync error! Will do fresh download next time" && exit 1
+$REPO_PY sync -c -j8 --prune
+[ "$?" -ne 0 ] && cd - && rm -rf $WORK_DIR && echo "Sync failure and remove $WORK_DIR" && exit 1
 $REPO_PY start --all $PROJECT_NAME
-$REPO_PY forall -c 'git reset --hard @{u}'
+$REPO_PY forall -c 'git reset -q --hard @{u}'
 $REPO_PY manifest -r -o $MANIFEST
-echo -e "======== Done ========\n"
 
 if [ -f $LAST_MANIFEST ] && [ -f $MANIFEST ]; then
 	comm -23 <(sort $LAST_MANIFEST) <(sort $MANIFEST) > $DIFF_MANIFEST
 
 	if [ -s $DIFF_MANIFEST ]; then
-		echo "======== Recent Changes ========"
+		echo -e "\n======== Recent Changes ========"
 
 		while IFS= read -r line
 		do
 			keyline=`echo "$line" | grep 'name=.* path='`
-
 			for keyword in $keyline; do
 				[[ $keyword == path=* ]] && repo_path=`echo ${keyword#*path=} | sed 's/\"//g'`
 				[[ $keyword == name=* ]] && repo_name=`echo ${keyword#*name=} | sed 's/\"//g'`
@@ -83,25 +75,39 @@ if [ -f $LAST_MANIFEST ] && [ -f $MANIFEST ]; then
 				popd > /dev/null
 			fi
 		done < $DIFF_MANIFEST
-		echo -e "================\n"
 	else
-		echo -e "======== Nothing changed since last build ========\n"
-		[[ "$SUBMIT_TYPE" == "daily" || "$SUBMIT_TYPE" == "release" ]] && [ -z "$MANUAL_GERRIT_TOPIC" ] && exit 0
+		echo -e "\n======== Nothing changed since last build ========\n"
+		[[ "$SUBMIT_TYPE" == "daily" ]] && [ -z "$MANUAL_GERRIT_TOPIC" ] && exit 0
 	fi
 fi
 
 source scripts/gerrit_review.sh
-# Cherry pick patches
-source scripts/cherry_pick.sh
-[ "$?" -ne 0 ] && [[ "$SUBMIT_TYPE" == "patch" ]] && gerrit_review_for_gerrit_topic FAIL && exit 1
-[[ "$SUBMIT_TYPE" == "patch" ]] && gerrit_review_for_gerrit_topic Start
+
+# Cherry pick patches and fill into changed_repositories in cherry_pick.sh
+if [ -n "$MANUAL_GERRIT_TOPIC" ]; then
+	changed_repositories=""
+	source scripts/cherry_pick.sh
+	apply_patch_by_gerrit_topic
+	patches_count=$?
+
+	[ $patches_count -eq 0 ] && echo -e "\nSkip building since noting related to $PROJECT_NAME\n" && exit 0
+
+	if [ $patches_count -eq 255 ]; then
+		[[ "$SUBMIT_TYPE" == "patch" ]] && gerrit_review_for_gerrit_topic FAIL
+		exit 1
+	fi
+fi
 
 # Generate Jenkins trigger
-JENKINS_TRIGGER="$OUTPUT_DIR/jenkins_trigger.txt"
-[[ "$SUBMIT_TYPE" == "daily" || "$SUBMIT_TYPE" == "patch" ]] && source scripts/gen_jenkins_trigger.sh
+[ "$SUBMIT_TYPE" == "release" ] && source scripts/gen_jenkins_trigger.sh
 
-source scripts/build_all.sh
-[ "$?" -ne 0 ] && [[ "$SUBMIT_TYPE" == "patch" ]] && gerrit_review_for_gerrit_topic FAIL && exit 1
-[[ "$SUBMIT_TYPE" == "patch" ]] && gerrit_review_for_gerrit_topic SUCCESS
-
-exit 0
+source scripts/build_all.sh $changed_repositories
+RET=$?
+if [[ "$SUBMIT_TYPE" == "patch" ]]; then
+	if [ "$RET" -eq 0 ]; then
+		gerrit_review_for_gerrit_topic SUCCESS
+	else
+		gerrit_review_for_gerrit_topic FAIL
+	fi
+fi
+exit $RET
