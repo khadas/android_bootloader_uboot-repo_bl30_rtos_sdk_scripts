@@ -27,7 +27,6 @@ if [[ "$SUBMIT_TYPE" == "daily" || "$SUBMIT_TYPE" == "release" ]]; then
 elif [[ "$SUBMIT_TYPE" == "patch" ]]; then
 	REMOTE_PATH=$REMOTE_BASE/$SUBMIT_TYPE/$MANUAL_GERRIT_TOPIC/$PROJECT_NAME
 fi
-LATEST_PATH=$REMOTE_BASE/$SUBMIT_TYPE/latest
 
 FIRMWARE_ACCOUNT=autobuild
 FIRMWARE_SERVER=firmware.amlogic.com
@@ -75,8 +74,6 @@ post_publish_images() {
 	[ -f $JENKINS_TRIGGER ] && LOCAL_FILES+=" $JENKINS_TRIGGER"
 	scp $LOCAL_FILES $FIRMWARE_ACCOUNT@$FIRMWARE_SERVER:$REMOTE_PATH
 
-	ssh -n $FIRMWARE_ACCOUNT@$FIRMWARE_SERVER "rm -f $LATEST_PATH"
-	ssh -n $FIRMWARE_ACCOUNT@$FIRMWARE_SERVER "ln -s $REMOTE_PATH $LATEST_PATH"
 	echo "Post images publish done."
 }
 
@@ -116,7 +113,7 @@ post_publish_packages() {
 }
 
 show_download_url() {
-	WEB_PATH=`echo ${LATEST_PATH#*data}`
+	WEB_PATH=`echo ${REMOTE_PATH#*data}`
 	DOWNLOAD_URL="http://$FIRMWARE_SERVER$WEB_PATH"
 	echo "<Download Address> $DOWNLOAD_URL"
 }
