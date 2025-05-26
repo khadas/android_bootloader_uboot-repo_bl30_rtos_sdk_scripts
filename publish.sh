@@ -71,7 +71,7 @@ post_publish_images() {
 	[ -z "$MANIFEST" ] && MANIFEST="$OUTPUT_DIR/manifest.xml"
 	[ -f $MANIFEST ] && LOCAL_FILES+=" $MANIFEST"
 	[ -z "$JENKINS_TRIGGER" ] && JENKINS_TRIGGER="$OUTPUT_DIR/jenkins_trigger.txt"
-	[ -f $JENKINS_TRIGGER ] && LOCAL_FILES+=" $JENKINS_TRIGGER"
+	[ -f $JENKINS_TRIGGER ] && [[ "$SUBMIT_TYPE" == "release" ]] && LOCAL_FILES+=" $JENKINS_TRIGGER"
 	scp $LOCAL_FILES $FIRMWARE_ACCOUNT@$FIRMWARE_SERVER:$REMOTE_PATH
 
 	echo "Post images publish done."
