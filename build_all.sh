@@ -25,11 +25,8 @@ else
 	use_filter=1
 fi
 
-failed_numer=0
-
 # Clear build.log
-cat <<EOF > $BUILD_LOG
-EOF
+> $BUILD_LOG
 
 source scripts/publish.sh
 
@@ -96,6 +93,9 @@ while IFS= read -r LINE; do
 	fi
 done <"$BUILD_COMBINATION"
 
-[[ "$SUBMIT_TYPE" == "daily" || "$SUBMIT_TYPE" == "patch" || "$SUBMIT_TYPE" == "release" ]] && post_publish_images >> $BUILD_LOG 2>&1 && show_download_url
-
 echo -e "======== Done ========\n" | tee -a $BUILD_LOG
+
+if [[ "$SUBMIT_TYPE" == "daily" || "$SUBMIT_TYPE" == "patch" || "$SUBMIT_TYPE" == "release" ]]; then
+	post_publish_images >> $BUILD_LOG 2>&1
+	show_download_url
+fi

@@ -48,6 +48,8 @@ gen_jenkins_trigger() {
 
 if [ ! -f $LAST_MANIFEST ] || [ -f $LAST_BUILD_FAILURE ]; then
 	gen_jenkins_trigger
+elif [[ "$SUBMIT_TYPE" == "release" ]]; then
+	gen_jenkins_trigger
 else
 	comm -3 <(sort $LAST_MANIFEST) <(sort $MANIFEST) > $DIFF_MANIFEST
 	[ -s $DIFF_MANIFEST ] && gen_jenkins_trigger
