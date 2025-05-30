@@ -79,7 +79,7 @@ if [[ "$SUBMIT_TYPE" == "daily" || "$SUBMIT_TYPE" == "patch" || "$SUBMIT_TYPE" =
 fi
 
 if [[ "$SUBMIT_TYPE" == "daily" ]] || [[ "$SUBMIT_TYPE" == "release" ]]; then
-	echo "======== Building document ========" | tee -a $BUILD_LOG
+	echo -e "\n======== Building document ========" | tee -a $BUILD_LOG
 		make docs >> $BUILD_LOG 2>&1
 		LOCAL_DOC_PATH=$(grep -oP 'Generated docs in \K\S+' $BUILD_LOG)/html
 		if [ -d $LOCAL_DOC_PATH ] && [[ "$PRODUCT" == "speaker" ]]; then
