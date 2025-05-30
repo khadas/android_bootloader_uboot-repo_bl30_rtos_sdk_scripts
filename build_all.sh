@@ -30,25 +30,6 @@ fi
 
 source scripts/publish.sh
 
-if [[ "$SUBMIT_TYPE" == "daily" ]] || [[ "$SUBMIT_TYPE" == "release" ]]; then
-	echo "======== Building document ========" | tee -a $BUILD_LOG
-		make docs >> $BUILD_LOG 2>&1
-		LOCAL_DOC_PATH="$OUTPUT_DIR/docs/$ARCH/html"
-		if [ -d $LOCAL_DOC_PATH ] && [[ "$PRODUCT" == "speaker" ]]; then
-			pushd $LOCAL_DOC_PATH >/dev/null
-			publish_docoment
-			if [ $? -ne 0 ]; then
-				echo "Failed to update document!"
-			else
-				echo "Document updated."
-			fi
-			popd >/dev/null
-		else
-			echo "$LOCAL_DOC_PATH not exist!"
-		fi
-	echo -e "======== Done ========\n" | tee -a $BUILD_LOG
-fi
-
 echo "======== Building all projects ========" | tee -a $BUILD_LOG
 
 source scripts/gen_build_combination.sh
@@ -95,4 +76,23 @@ echo -e "======== Done ========\n" | tee -a $BUILD_LOG
 if [[ "$SUBMIT_TYPE" == "daily" || "$SUBMIT_TYPE" == "patch" || "$SUBMIT_TYPE" == "release" ]]; then
 	post_publish_images >> $BUILD_LOG 2>&1
 	show_download_url
+fi
+
+if [[ "$SUBMIT_TYPE" == "daily" ]] || [[ "$SUBMIT_TYPE" == "release" ]]; then
+	echo "======== Building document ========" | tee -a $BUILD_LOG
+		make docs >> $BUILD_LOG 2>&1
+		LOCAL_DOC_PATH=$(grep -oP 'Generated docs in \K\S+' $BUILD_LOG)/html
+		if [ -d $LOCAL_DOC_PATH ] && [[ "$PRODUCT" == "speaker" ]]; then
+			pushd $LOCAL_DOC_PATH >/dev/null
+			publish_docoment
+			if [ $? -ne 0 ]; then
+				echo "Failed to update document!"
+			else
+				echo "Document updated."
+			fi
+			popd >/dev/null
+		else
+			echo "$LOCAL_DOC_PATH not exist!"
+		fi
+	echo -e "======== Done ========\n" | tee -a $BUILD_LOG
 fi
