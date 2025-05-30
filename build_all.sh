@@ -21,7 +21,7 @@ fi
 if [ "$CHG_REPO" == "" ]; then
 	use_filter=0
 else
-	echo "Changed repositories:$CHG_REPO"
+	echo -e "Changed repositories:$CHG_REPO\n"
 	use_filter=1
 fi
 
@@ -33,8 +33,8 @@ source scripts/publish.sh
 if [[ "$SUBMIT_TYPE" == "daily" ]] || [[ "$SUBMIT_TYPE" == "release" ]]; then
 	echo "======== Building document ========" | tee -a $BUILD_LOG
 		make docs >> $BUILD_LOG 2>&1
-		LOCAL_DOC_PATH="$OUTPUT_DIR/docs/arm64/html"
-		if [ -d $LOCAL_DOC_PATH ]; then
+		LOCAL_DOC_PATH="$OUTPUT_DIR/docs/$ARCH/html"
+		if [ -d $LOCAL_DOC_PATH ] && [[ "$PRODUCT" == "speaker" ]]; then
 			pushd $LOCAL_DOC_PATH >/dev/null
 			publish_docoment
 			if [ $? -ne 0 ]; then
@@ -84,10 +84,7 @@ while IFS= read -r LINE; do
 	[ "$?" -eq 0 ] && echo "with warnings!" && cat $BUILD_LOG && touch $LAST_BUILD_FAILURE && echo -e "\nAborted with warnings!\n" && return 1
 	echo "OK"
 	rm -f $LAST_BUILD_FAILURE
-	if [[ "$SUBMIT_TYPE" == "daily" || "$SUBMIT_TYPE" == "patch" ]]; then
-		if [[ "$ARCH" == "arm64" ]] && [[ "$PRODUCT" == "speaker" ]]; then
-			make_image >> $BUILD_LOG 2>&1
-		fi
+	if [[ "$SUBMIT_TYPE" == "daily" || "$SUBMIT_TYPE" == "patch" || "$SUBMIT_TYPE" == "release" ]]; then
 		publish_images >> $BUILD_LOG 2>&1
 		[ "$?" -ne 0 ] && echo "Failed to publish images!" && return 4
 	fi
