@@ -82,15 +82,17 @@ if [[ "$SUBMIT_TYPE" == "daily" ]] || [[ "$SUBMIT_TYPE" == "release" ]]; then
 	echo -e "\n======== Building document ========" | tee -a $BUILD_LOG
 		make docs >> $BUILD_LOG 2>&1
 		LOCAL_DOC_PATH=$(grep -oP 'Generated docs in \K\S+' $BUILD_LOG)/html
-		if [ -d $LOCAL_DOC_PATH ] && [[ "$PRODUCT" == "speaker" ]]; then
-			pushd $LOCAL_DOC_PATH >/dev/null
-			publish_docoment
-			if [ $? -ne 0 ]; then
-				echo "Failed to update document!"
-			else
-				echo "Document updated."
+		if [ -d $LOCAL_DOC_PATH ]; then
+			if [[ "$PRODUCT" == "speaker" ]]; then
+				pushd $LOCAL_DOC_PATH >/dev/null
+				publish_docoment
+				if [ $? -ne 0 ]; then
+					echo "Failed to update document!"
+				else
+					echo "Document updated."
+				fi
+				popd >/dev/null
 			fi
-			popd >/dev/null
 		else
 			echo "$LOCAL_DOC_PATH not exist!"
 		fi
