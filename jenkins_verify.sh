@@ -90,7 +90,7 @@ if [ -n "$MANUAL_GERRIT_TOPIC" ]; then
 	apply_patch_by_gerrit_topic
 	patches_count=$?
 
-	[ $patches_count -eq 0 ] && echo -e "\nSkip building since noting related to $PROJECT_NAME\n" && exit 0
+	[ $patches_count -eq 0 ] && echo -e "\nSkip building since nothing is related to $PROJECT_NAME\n" && exit 0
 
 	if [ $patches_count -eq 255 ]; then
 		[[ "$SUBMIT_TYPE" == "patch" ]] && gerrit_review_for_gerrit_topic FAIL
