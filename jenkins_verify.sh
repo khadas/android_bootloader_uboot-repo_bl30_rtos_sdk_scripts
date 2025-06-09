@@ -77,7 +77,7 @@ if [ -f $LAST_MANIFEST ] && [ -f $MANIFEST ]; then
 		done < $DIFF_MANIFEST
 	else
 		echo -e "\n======== Nothing changed since last build ========\n"
-		[[ "$SUBMIT_TYPE" == "daily" ]] && [ -z "$MANUAL_GERRIT_TOPIC" ] && exit 0
+		[[ "$SUBMIT_TYPE" == "daily" ]] && [ -z "$MANUAL_GERRIT_TOPIC" ] && echo -e "Skip building since nothing changed\n" && exit 0
 	fi
 fi
 
