@@ -117,6 +117,7 @@ def main():
                     if (len(name_str) > 0):
                         prj_repository_set.add_repository((name_str, module_dir))
                         prj_repository_unique_set.add(name_str)
+    prj_repository_unique_set.add("rtos_sdk/boards/" + os.environ.get('ARCH') + os.environ.get('BOARD'))
     prj_repository_unique_set.add("rtos_sdk/build")
     prj_repository_unique_set.add("rtos_sdk/scripts")
     prj_repository_unique_set.add("rtos_sdk/product/" + os.environ.get('PRODUCT'))
