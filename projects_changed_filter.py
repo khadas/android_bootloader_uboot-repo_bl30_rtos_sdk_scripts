@@ -8,6 +8,7 @@
 
 import sys
 import os
+import re
 import argparse
 import subprocess
 
@@ -82,12 +83,11 @@ def main():
         lines = iter(f)
         for line in lines:
             line = line.strip()
-            if line.find("project name=") < 0:
-                continue
-            else:
-                elements = line.split(' ')
-                name_str = elements[1].split('=')[1][1:-1]
-                path_str = elements[2].split('=')[1][1:-3]
+            if "project name=" in line:
+                match = re.search(r'path="([^"]*)"', line)
+                path_str = match.group(1)
+                match = re.search(r'project name="([^"]*)"', line)
+                name_str = match.group(1)
                 repository = (name_str, path_str)
                 all_repository_set.add_repository(repository)
 
@@ -98,26 +98,20 @@ def main():
         lines = iter(f)
         for line in lines:
             line = line.strip()
-            if "DEP_FILE =" in line:
+            if "# Folder:" in line:
                 keyword = "obj/"
                 index_left = line.find(keyword)
                 if (index_left < 0):
                     continue
                 else:
                     index_left = index_left + len(keyword)
-                keyword = "/CMakeFiles/"
-                index_right = line.find(keyword)
-                if (index_right < 0) or (index_left > index_right):
-                    continue
-                else:
-                    module_dir = line[index_left : index_right]
+                    module_dir = line[index_left :]
                     if (len(module_dir) == 0):
                         continue
                     name_str = all_repository_set.get_repository_name(module_dir)
                     if (len(name_str) > 0):
                         prj_repository_set.add_repository((name_str, module_dir))
                         prj_repository_unique_set.add(name_str)
-    prj_repository_unique_set.add("rtos_sdk/boards/" + os.environ.get('ARCH') + os.environ.get('BOARD'))
     prj_repository_unique_set.add("rtos_sdk/build")
     prj_repository_unique_set.add("rtos_sdk/scripts")
     prj_repository_unique_set.add("rtos_sdk/product/" + os.environ.get('PRODUCT'))
