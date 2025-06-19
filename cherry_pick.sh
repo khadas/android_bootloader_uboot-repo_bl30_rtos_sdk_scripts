@@ -51,7 +51,7 @@ cherry_pick() {
 }
 
 apply_patch_by_gerrit_topic() {
-	ssh -p $GERRIT_PORT $GERRIT_SERVER gerrit query --format=JSON --current-patch-set status:open topic:$MANUAL_GERRIT_TOPIC > $GERRIT_QUERY_RESULT
+	ssh -p $GERRIT_PORT $GERRIT_SERVER gerrit query --format=JSON --current-patch-set status:open topic:{$MANUAL_GERRIT_TOPIC} > $GERRIT_QUERY_RESULT
 	GERRIT_PROJECTS=$(jq -r '.project // empty' $GERRIT_QUERY_RESULT)
 	GERRIT_REFSPECS=$(jq -r '.currentPatchSet.ref // empty' $GERRIT_QUERY_RESULT)
 	GERRIT_BRANCHES=$(jq -r '.branch // empty' $GERRIT_QUERY_RESULT)
