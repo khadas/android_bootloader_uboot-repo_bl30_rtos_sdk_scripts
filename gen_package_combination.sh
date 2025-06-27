@@ -15,11 +15,11 @@
 # $4: product
 check_package_combination() {
 	i=0
-	for arch in ${ARCHS[*]}; do
+	for arch in ${ARCHES[*]}; do
 		[[ "$1" == "$arch" ]] && break
 		i=$((i + 1))
 	done
-	[ $i -ge ${#ARCHS[*]} ] && return 1
+	[ $i -ge ${#ARCHES[*]} ] && return 1
 
 	i=0
 	for soc in ${SOCS[*]}; do
@@ -45,9 +45,9 @@ check_package_combination() {
 	return 0
 }
 
-unset ARCHS SOCS BOARDS PRODUCTS
+unset ARCHES SOCS BOARDS PRODUCTS
 
-ARCHS=($(find $PWD/arch -mindepth 1 -maxdepth 1 -type d ! -name ".*" | xargs basename -a | sort -n))
+ARCHES=($(find $PWD/arch -mindepth 1 -maxdepth 1 -type d ! -name ".*" | xargs basename -a | sort -n))
 SOCS=($(find $PWD/soc -mindepth 2 -maxdepth 2 -type d ! -name ".*" | xargs basename -a | sort -n))
 BOARDS=($(find $PWD/boards -mindepth 2 -maxdepth 2 -type d ! -name ".*" | xargs basename -a | sort -n))
 PRODUCTS=($(find $PWD/products -mindepth 1 -maxdepth 1 -type d ! -name ".*" | xargs basename -a | sort -n))

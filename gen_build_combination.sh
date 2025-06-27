@@ -32,11 +32,11 @@ check_build_combination()
 	[ $# -ne 4 ] && return -1
 
 	i=0
-	for arch in ${ARCHS[*]}; do
+	for arch in ${ARCHES[*]}; do
 		[[ "$1" == "$arch" ]] && break
 		i=$((i+1))
 	done
-	[ $i -ge ${#ARCHS[*]} ] && return 1
+	[ $i -ge ${#ARCHES[*]} ] && return 1
 
 	i=0
 	for soc in ${SOCS[*]};do
@@ -62,9 +62,9 @@ check_build_combination()
 	return 0
 }
 
-unset ARCHS SOCS BOARDS PRODUCTS SPLITARCH
+unset ARCHES SOCS BOARDS PRODUCTS SPLITARCH
 
-ARCHS=($(find $PWD/arch -mindepth 1 -maxdepth 1 -type d ! -name ".*" | xargs -r basename -a | sort -n))
+ARCHES=($(find $PWD/arch -mindepth 1 -maxdepth 1 -type d ! -name ".*" | xargs -r basename -a | sort -n))
 PRODUCTS=($(find $PWD/products -mindepth 1 -maxdepth 1 -type d ! -name ".*" | xargs -r basename -a | sort -n))
 
 if [ -e "$PWD/boards/riscv/CMakeLists.txt" ]; then
@@ -84,7 +84,7 @@ if [ ! -d "$PWD/output" ]; then
 	mkdir -p $PWD/output
 fi
 
-for arch in ${ARCHS[*]}; do
+for arch in ${ARCHES[*]}; do
 	BUILD_COMBINATION_INPUT="$PWD/boards/$arch/build_combination.in"
 	if [ -e $BUILD_COMBINATION_INPUT ]; then
 		if [ $BUILD_COMBINATION -ot $BUILD_COMBINATION_INPUT ]; then
@@ -101,7 +101,7 @@ for arch in ${ARCHS[*]}; do
 done
 
 if [ ! -s "$BUILD_COMBINATION" ]; then
-	for arch in ${ARCHS[*]}; do
+	for arch in ${ARCHES[*]}; do
 		BUILD_COMBINATION_INPUT="$PWD/boards/$arch/build_combination.in"
 		if [ -e $BUILD_COMBINATION_INPUT ]; then
 			while IFS= read -r LINE; do
