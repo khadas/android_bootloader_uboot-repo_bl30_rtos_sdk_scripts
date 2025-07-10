@@ -32,7 +32,6 @@ cherry_pick() {
 			popd > /dev/null
 			return 1
 		fi
-
 		git fetch ssh://${GERRIT_SERVER}:${GERRIT_PORT}/${GERRIT_PROJECT} ${GERRIT_REFSPEC}
 		git cherry-pick FETCH_HEAD
 		if [ "$?" -ne 0 ]; then
@@ -52,46 +51,41 @@ cherry_pick() {
 }
 
 apply_patch_by_gerrit_topic() {
-	ssh -p $GERRIT_PORT $GERRIT_SERVER gerrit query --format=JSON --current-patch-set status:open topic:"$MANUAL_GERRIT_TOPIC" > "$GERRIT_QUERY_RESULT"
+	ssh -p $GERRIT_PORT $GERRIT_SERVER gerrit query --format=JSON --current-patch-set status:open topic:{$MANUAL_GERRIT_TOPIC} > $GERRIT_QUERY_RESULT
+	GERRIT_PROJECTS=$(jq -r '.project // empty' $GERRIT_QUERY_RESULT)
+	GERRIT_REFSPECS=$(jq -r '.currentPatchSet.ref // empty' $GERRIT_QUERY_RESULT)
+	GERRIT_BRANCHES=$(jq -r '.branch // empty' $GERRIT_QUERY_RESULT)
 
 	echo -e "======== Applying Gerrit Topic: $MANUAL_GERRIT_TOPIC ========"
-
+	i=1
 	patch_apply_count=0
 	changed_repositories=""
-
-	jq -c 'select(.type != "stats")' "$GERRIT_QUERY_RESULT" | jq -s 'sort_by(.number)[]' | \
-	while read -r change; do
-		GERRIT_PROJECT=$(jq -r '.project' <<< "$change")
-		GERRIT_REFSPEC=$(jq -r '.currentPatchSet.ref' <<< "$change")
-		patch_branch=$(jq -r '.branch' <<< "$change")
-
+	for GERRIT_PROJECT in $GERRIT_PROJECTS; do
 		echo -e "\n"
-
-		keyline=$(grep "name=\"$GERRIT_PROJECT\"" "$MANIFEST")
-		if [ -z "$keyline" ]; then
-			echo "${GERRIT_REFSPEC} does not belong to ${PROJECT_NAME}, skip!"
-			continue
-		fi
+		GERRIT_REFSPEC=$(echo $GERRIT_REFSPECS | awk "{print \$$i}")
+		patch_branch=$(echo $GERRIT_BRANCHES | awk "{print \$$i}")
+		keyline=`grep "name=\"$GERRIT_PROJECT\"" $MANIFEST`
+		[ -z "$keyline" ] &&  echo "${GERRIT_REFSPEC} does not belong to ${PROJECT_NAME}, skip!" && i=$((i+1)) && continue
 
 		pattern="path="
 		get_repo_path
-
 		pattern="dest-branch="
 		get_repo_branch
-
 		cherry_pick
 		patch_status=$?
-		if [ "$patch_status" -eq 1 ]; then
+		i=$((i+1))
+		if (($patch_status == 1)); then
 			continue
-		elif [ "$patch_status" -eq 0 ]; then
-			patch_apply_count=$((patch_apply_count + 1))
+		elif (($patch_status == 0)); then
+			patch_apply_count=$((patch_apply_count+1))
 			changed_repositories="$GERRIT_PROJECT#$changed_repositories"
+			continue
 		else
-			# apply patch failed
-			return 255
+			#apply patch failed
+			return  255
 		fi
 	done
-
 	echo -e "========Applied $patch_apply_count patch(es) for $MANUAL_GERRIT_TOPIC ========\n"
-	return $patch_apply_count
+
+	return $((patch_apply_count))
 }
