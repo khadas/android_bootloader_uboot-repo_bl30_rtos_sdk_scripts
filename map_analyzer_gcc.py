@@ -245,7 +245,11 @@ with open(args.map_file) as f:
                         # Path/to/archive.a(object.o)
                         source = source[:source.index('.a(') + 2]
                     elif '.dir' in source:
-                        source = source[:source.find(".dir")]
+                        if 'drivers.dir' in source:
+                            module = source.split('drivers.dir/')[1].split('/')[0]
+                            source = f'driver_{module}'
+                        else:
+                            source = source[:source.find(".dir")]
                     elif source.endswith('.o'):
                         if toolchain_keyword in source:
                             source = 'toolchain_obj'
