@@ -7,7 +7,7 @@
 
 # Build and upload document
 publish_docoment() {
-	REMOTE_DOC_PATH="ftp://platform:platform@10.68.11.163:2222/Documents/Ecosystem/RTOS/rtos-sdk/"
+	REMOTE_DOC_PATH="ftp://rtos:rtos@10.68.11.92:2121/rtos-sdk/"
 
 	find -type f | while read filename; do
 		curl -s --ftp-create-dirs -T $filename $REMOTE_DOC_PATH/$filename
