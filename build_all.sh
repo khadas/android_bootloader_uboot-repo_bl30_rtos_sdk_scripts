@@ -50,25 +50,44 @@ while IFS= read -r LINE; do
 		python3 scripts/projects_changed_filter.py "$OUTPUT_DIR" "$LINE" "$CHG_REPO"
 		is_need_compile=$?
 		if [ "$is_need_compile" -eq 1 ]; then
-			echo -n -e "$nr. Building $LINE ...\t"
+			echo -n -e "$nr. $LINE"
 			make >> $BUILD_LOG 2>&1
 		else
 			echo -n -e "$nr. $LINE is unchanged, skip...\t"
 			:
 		fi
 	else
-		echo -n -e "$nr. Building $LINE ...\t"
+		echo -n -e "$nr. $LINE"
 		make >> $BUILD_LOG 2>&1
 	fi
 	[ "$?" -ne 0 ] && echo "failed!" && cat $BUILD_LOG && touch $LAST_BUILD_FAILURE && echo -e "\nAborted with errors!\n" && return 3
 	grep -qr "warning: " $BUILD_LOG
 	[ "$?" -eq 0 ] && echo "with warnings!" && cat $BUILD_LOG && touch $LAST_BUILD_FAILURE && echo -e "\nAborted with warnings!\n" && return 1
-	echo "OK"
 	rm -f $LAST_BUILD_FAILURE
 	if [[ "$SUBMIT_TYPE" == "daily" || "$SUBMIT_TYPE" == "patch" || "$SUBMIT_TYPE" == "release" ]]; then
 		publish_images >> $BUILD_LOG 2>&1
 		[ "$?" -ne 0 ] && echo "Failed to publish images!" && return 4
+
+		if [[ "$ARCH" == "arm64" && "$PRODUCT" == "speaker" ]]; then
+			echo -e "\n======== Building document ========" >> $BUILD_LOG
+				make docs >> $BUILD_LOG 2>&1
+				LOCAL_DOC_PATH=$(grep -oP 'Generated docs in \K\S+' $BUILD_LOG)/html
+				if [ -d $LOCAL_DOC_PATH ]; then
+					pushd $LOCAL_DOC_PATH >/dev/null
+					publish_docoment
+					if [ $? -ne 0 ]; then
+						echo -n -e "(failed to update doc)"
+					else
+						echo -n -e "(doc updated)"
+					fi
+					popd >/dev/null
+				else
+					echo -n -e "(failed to build doc)"
+				fi
+			echo -e "======== Done ========\n" >> $BUILD_LOG
+		fi
 	fi
+	echo ""
 done <"$BUILD_COMBINATION"
 
 echo -e "======== Done ========\n" | tee -a $BUILD_LOG
@@ -76,25 +95,4 @@ echo -e "======== Done ========\n" | tee -a $BUILD_LOG
 if [[ "$SUBMIT_TYPE" == "daily" || "$SUBMIT_TYPE" == "patch" || "$SUBMIT_TYPE" == "release" ]]; then
 	post_publish_images >> $BUILD_LOG 2>&1
 	show_download_url
-fi
-
-if [[ "$SUBMIT_TYPE" == "daily" ]] || [[ "$SUBMIT_TYPE" == "release" ]]; then
-	echo -e "\n======== Building document ========" | tee -a $BUILD_LOG
-		make docs >> $BUILD_LOG 2>&1
-		LOCAL_DOC_PATH=$(grep -oP 'Generated docs in \K\S+' $BUILD_LOG)/html
-		if [ -d $LOCAL_DOC_PATH ]; then
-			if [[ "$PRODUCT" == "speaker" ]]; then
-				pushd $LOCAL_DOC_PATH >/dev/null
-				publish_docoment
-				if [ $? -ne 0 ]; then
-					echo "Failed to update document!"
-				else
-					echo "Document updated."
-				fi
-				popd >/dev/null
-			fi
-		else
-			echo "$LOCAL_DOC_PATH not exist!"
-		fi
-	echo -e "======== Done ========\n" | tee -a $BUILD_LOG
 fi
