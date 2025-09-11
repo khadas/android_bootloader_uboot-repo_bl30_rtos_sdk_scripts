@@ -79,7 +79,8 @@ echo "};" >> $RTOS_SDK_VERSION_FILE
 echo "#ifdef CONFIG_VERSION_FULL_INFO" >> $RTOS_SDK_VERSION_FILE
 echo "#define OUTPUT_VERSION_FULL_INFO() \\
 do{ \\
-	for (int i = 0; i < sizeof(version_map) / sizeof(const char*); i++) \\
+	unsigned int i;\\
+	for (i = 0; i < sizeof(version_map) / sizeof(const char*); i++) \\
 		printf(\"%s\\n\", version_map[i]); \\
 } \\
 while(0)"  >> $RTOS_SDK_VERSION_FILE
