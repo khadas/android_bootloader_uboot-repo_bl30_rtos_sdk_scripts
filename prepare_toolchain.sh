@@ -9,27 +9,19 @@
 [ -z "$TOOLCHAIN_DIR" ] && TOOLCHAIN_DIR=$OUTPUT_DIR/toolchains/$COMPILER-$TOOLCHAIN_KEYWORD
 CROSSTOOL=$PWD/arch/$ARCH/toolchain/$COMPILER*$TOOLCHAIN_KEYWORD
 
-# The follow function instead of tar -xf $CROSSTOOL.tar.xz -C $TOOLCHAIN_DIR --strip-components=1
-# cause --strip-components=1 will be lose some link file and the other file after it
-toolchain_extract_to_top() {
-	tar -xf $CROSSTOOL.tar.xz -C $TOOLCHAIN_DIR
-	topdir=$(tar -tf $CROSSTOOL.tar.xz | head -1 | cut -d/ -f1)
-	mv $TOOLCHAIN_DIR/$topdir/* $TOOLCHAIN_DIR
-	rmdir $TOOLCHAIN_DIR/$topdir
-	touch $TOOLCHAIN_DIR
-}
-
 if [ -n "$COMPILER" ]; then
 	if [[ "$ARCH" == "arm" || "$ARCH" == "arm64" ]]; then
 		if [ ! -d $TOOLCHAIN_DIR ]; then
 			echo "Extracting cross toolchain ..."
 			mkdir -p $TOOLCHAIN_DIR
-			toolchain_extract_to_top
+			tar -xf $CROSSTOOL.tar.xz -C $TOOLCHAIN_DIR --strip-components=1
+			touch $TOOLCHAIN_DIR
 		fi
 		if ( find $CROSSTOOL.tar.xz -newer $TOOLCHAIN_DIR | grep -q $CROSSTOOL.tar.xz ); then
 			echo "Updating cross toolchain ..."
 			rm -rf $TOOLCHAIN_DIR/*
-			toolchain_extract_to_top
+			tar -xf $CROSSTOOL.tar.xz -C $TOOLCHAIN_DIR --strip-components=1
+			touch $TOOLCHAIN_DIR
 		fi
 		if [ -f $CROSSTOOL.patch ]; then
 			cd $OUTPUT_DIR/toolchains
